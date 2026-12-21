@@ -1,0 +1,7 @@
+# Lightweight test deps — no torch / chatterbox / faster-whisper needed.
+# Tests run against fake engines (VOXSHOT_FAKE_ENGINES path / injected stubs).
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+python-multipart>=0.0.9
+httpx>=0.27
+pytest>=8.0

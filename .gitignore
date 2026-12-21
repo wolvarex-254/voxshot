@@ -1,0 +1,30 @@
+# dependencies / build output
+node_modules/
+dist/
+.venv/
+venv/
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# runtime data, models, media
+data/
+hf_cache/
+models/
+*.wav
+*.mp3
+*.webm
+*.log
+
+# secrets / env
+.env
+.env.*
+!.env.example
+
+# local artefacts
+screenshots/
+samples/
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*
