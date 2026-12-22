@@ -1,21 +1,18 @@
 # VoxShot backend — production requirements (CPU-only VPS, Python 3.12)
 #
-# INSTALL ORDER MATTERS. Do NOT just `pip install -r requirements.txt` on a
-# fresh box, or pip will pull the CUDA build of torch and gradio:
+# Engine: Pocket TTS 4.0.1 (Kyutai, accent-preserving cloning) +
+# faster-whisper. Pocket requires numpy>=2, which conflicts with the old
+# Chatterbox venv (numpy<2) — use a FRESH venv, do not install into it:
 #
-#   1. CPU torch first (pinned to match Chatterbox):
-#        pip install torch==2.6.0+cpu torchaudio==2.6.0+cpu \
-#            --index-url https://download.pytorch.org/whl/cpu
-#   2. This file (API + faster-whisper + Chatterbox runtime deps, no gradio):
-#        pip install -r requirements.txt
-#   3. Chatterbox itself, --no-deps, pinned to the git commit that contains
-#      Nano (ChatterboxTurboTTS nano=True). Nano is in chatterbox git master,
-#      NOT in PyPI chatterbox-tts 0.1.7. --no-deps avoids its gradio==6.8.0
-#      dependency and stops it replacing the CPU torch build; its other
-#      runtime deps are listed explicitly below.
-#        pip install --no-deps \
-#          "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217"
+#   python3 -m venv pocket-venv
+#   pocket-venv/bin/pip install -r requirements.txt \
+#       --extra-index-url https://download.pytorch.org/whl/cpu
 #
+# The CPU index keeps torch CPU-only (no CUDA build). Pins below match the
+# staging pocket-venv benchmarked 2026-12-22 (RTF ~0.4-0.5, ~1.7GiB RSS).
+# Cloning weights are gated on Hugging Face: stage
+# languages/english/model.safetensors locally and point
+# VOXSHOT_POCKET_WEIGHTS_PATH at it (no HF token on the server).
 # For tests without any models, use requirements-test.txt instead.
 
 # --- API ---
@@ -23,22 +20,16 @@ fastapi>=0.115,<1.0
 uvicorn[standard]>=0.32,<1.0
 python-multipart>=0.0.9
 
+# --- Speech: Pocket TTS (code MIT, weights CC-BY-4.0 — keep attribution) ---
+pocket-tts==4.0.1
+torch==2.16.0+cpu
+torchaudio==2.11.1+cpu
+tokenizers>=0.21,<1  # 1.0.0 crashes model load; 0.23.3 benchmarked
+numpy>=2,<3
+scipy>=1.5
+safetensors>=0.4
+soundfile>=0.12
+
 # --- Transcription ---
 faster-whisper==1.2.1
 av==16.1.0  # faster-whisper 1.2.1 breaks with av 19.x (metadata_errors); tested pin
-
-# --- Chatterbox runtime deps (from its pyproject at the pinned commit,
-#     minus torch/torchaudio [step 1] and gradio [not needed]) ---
-numpy>=1.24,<2.0
-librosa==0.11.0
-s3tokenizer
-transformers==5.2.0
-diffusers==0.29.0
-resemble-perth @ git+https://github.com/resemble-ai/Perth.git@master
-conformer==0.3.2
-safetensors==0.5.3
-spacy-pkuseg
-pykakasi==2.3.0
-pyloudnorm
-omegaconf
-soundfile>=0.12

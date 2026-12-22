@@ -4,8 +4,10 @@
 
 🌐 Live: **https://voxshot.xwolf.space**
 
-VoxShot takes a short voice sample (5–30 seconds), clones that voice, and
-speaks any text you type in it. The same site also transcribes audio and
+VoxShot takes a short voice sample (5–30 seconds), clones that voice —
+**accent and all** — and speaks any text you type in it. Keeping the
+speaker's own accent (instead of washing it into a generic American one)
+is the point of the tool. The same site also transcribes audio and
 video back into text with timestamps. The UI deliberately reuses the exact
 shell of its sibling project [SnapShot](https://snapshot.xwolf.space)
 (dark, green, mono labels, Playground card) — Screenshot | Video became
@@ -15,7 +17,8 @@ shell of its sibling project [SnapShot](https://snapshot.xwolf.space)
 
 ### Clone Voice
 - Upload, drag-and-drop, or record a reference voice in the browser (5–30s, one speaker, quiet room works best)
-- Type up to 500 characters and generate speech in the cloned voice
+- Type up to 500 characters and generate speech in the cloned voice, accent preserved
+- Usually ready in seconds, even on a small CPU server
 - Custom waveform audio player (play/pause, click-to-seek, time, mute) — no native browser player
 - Download generated speech as WAV or MP3
 - Consent checkbox: only clone your own voice, or a voice you have permission to use
@@ -37,21 +40,21 @@ shell of its sibling project [SnapShot](https://snapshot.xwolf.space)
 |---|---|
 | Frontend | React + Vite + Tailwind, SnapShot UI shell |
 | Backend | Python FastAPI + uvicorn, single FIFO job queue |
-| Voice cloning | [Chatterbox Nano](https://github.com/resemble-ai/chatterbox) (110M, English, zero-shot from ~5–10s, MIT) on CPU |
+| Voice cloning | [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) by Kyutai (100M, English, zero-shot from a few seconds, accent-preserving) on CPU |
 | Transcription | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) `base`, int8, CPU |
 | Serving | nginx (static frontend + `/api/` proxy), pm2 |
 
-Models load on demand and only one is resident at a time — switching between
-speech and transcription unloads the previous model, and the resident model
-unloads after 15 idle minutes. That keeps a small CPU VPS alive.
+Pocket TTS and Whisper are light enough to stay resident together
+(~1.6GB peak total measured), unloading after 15 idle minutes. That keeps
+a small CPU VPS alive.
 
 Honest performance on a 6-core CPU VPS with no GPU (see
-[`docs/BENCHMARK.md`](docs/BENCHMARK.md)): roughly 30–42 seconds to generate
-~11 seconds of cloned speech, so a full 500-character job takes about
-2–3 minutes in queue. Transcription is much faster than real time for short
-clips. Swahili **transcription** works; Swahili **speech** (Chatterbox
-Multilingual) is implemented behind a flag but off by default — it benchmarked
-far too heavy for public CPU use.
+[`docs/BENCHMARK.md`](docs/BENCHMARK.md)): a short clone job finishes in
+seconds, and a full 500-character job takes roughly 25 seconds. The previous
+engine (Chatterbox Nano) took 2–3 minutes for the same job and washed the
+speaker's accent into a clean American one — a blind A/B with a Kenyan
+voice sample is why Pocket replaced it. Swahili **transcription** works;
+Swahili **speech** is off (Pocket has no Swahili model yet).
 
 ## API
 
@@ -93,11 +96,15 @@ npm install
 npm run dev
 ```
 
-Real engines: install `backend/requirements.txt` (CPU PyTorch, Chatterbox,
+Real engines: install `backend/requirements.txt` (CPU PyTorch, Pocket TTS,
 faster-whisper — note the pinned `av==16.1.0`, newer versions break
-faster-whisper), set `VOXSHOT_FAKE_ENGINES=0`, and expect multi-GB model
-downloads on first use. Configuration is via environment variables — see
-[`backend/.env.example`](backend/.env.example).
+faster-whisper, and `tokenizers<1`). Pocket's voice-cloning weights are
+gated on Hugging Face: accept the terms at
+[kyutai/pocket-tts](https://huggingface.co/kyutai/pocket-tts), download
+`languages/english/model.safetensors`, and point
+`VOXSHOT_POCKET_WEIGHTS_PATH` at it (see
+[`backend/README.md`](backend/README.md)). Configuration is via environment
+variables — see [`backend/.env.example`](backend/.env.example).
 
 Tests (fake engines, no models needed):
 
@@ -123,7 +130,7 @@ deceive anyone.
 
 ## Licences
 
-- Chatterbox (Resemble AI) — MIT, including model weights
+- Pocket TTS (Kyutai) — code MIT; model weights CC-BY-4.0 (attribution in the site footer and docs)
 - faster-whisper (SYSTRAN) — MIT; Whisper model weights by OpenAI — MIT
 - This repository's own code — see the repository licence / ask WOLVAREX before reuse
 

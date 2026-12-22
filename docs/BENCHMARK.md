@@ -83,3 +83,26 @@ Sentence: "Habari yako, karibu sana kwenye VoxShot, huduma ya kubadilisha maandi
   generated through the real API." with one 0.00–4.24s segment.
 - pip_cache and tmp/data-smoke were deleted after benchmarking; venv (2.0G),
   hf_cache (7.0G incl. tiny + multilingual), backend copy, samples and logs kept.
+
+
+## Pocket TTS (accent-preserving clone) — 2026-12-22, now the default engine
+
+Why: Chatterbox Nano copies timbre but pronounces with its training accent —
+a Kenyan-accented reference came out clean American, and Nano ignores
+cfg_weight/exaggeration so tuning cannot fix it. Heavy multilingual models
+(~6.6GiB, RTF ~14) were ruled out for this VPS.
+
+Pocket TTS (Kyutai 100M, code MIT, weights CC-BY-4.0, cloning weights gated
+on Hugging Face) measured on the same 6-core CPU VPS:
+
+- Preset voice: ~4s generation for ~9s audio (RTF 0.46), peak RSS ~1.0GiB,
+  load ~1.1s, weights 219MB. Pin `tokenizers<1`.
+- Cloning (consented Kenyan-English reference, blind A/B vs Nano — Pocket
+  picked as "sounds like me"): 2.1-2.9s per sentence, RTF 0.40-0.49,
+  peak RSS ~1.66GiB, vs Nano 10.5-12.0s and ~4.12GiB on the same sentences.
+- Full 482-char job through the real API: 22.9s wall -> 29.9s audio
+  (Nano 500-char was ~2-3 minutes). Pocket + Whisper base resident together
+  peak ~1.62GB total, so no model swapping.
+- Output peaks hot (~-3dB); backend normalises to -1dBFS. Sentence-chunk
+  long text (<=220 chars, 0.25s pauses).
+- English only: Swahili speech returns 400, Swahili transcription works.

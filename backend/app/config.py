@@ -53,13 +53,17 @@ class Config:
     data_dir: Path = field(default_factory=lambda: BACKEND_DIR / "data")
     model_cache_dir: Path | None = None  # -> HF_HOME when set
     fake_engines: bool = False
-    enable_multilingual: bool = False
+    # Staged Pocket TTS cloning weights (gated on HF; no token on the VPS).
+    pocket_weights_path: Path | None = None
+    # faster-whisper download_root; defaults to <model_cache_dir>/faster-whisper.
+    # Set separately when HF_HOME points at the Pocket tokenizer cache.
+    whisper_cache_dir: Path | None = None
     device: str = "cpu"
     whisper_model: str = "base"
     whisper_compute_type: str = "int8"
     whisper_beam_size: int = 5
     whisper_cpu_threads: int = 4  # best measured on the VPS (see BENCHMARK.md)
-    torch_threads: int = 6  # Chatterbox CPU threads (VPS has 6 cores)
+    torch_threads: int = 6  # Pocket TTS CPU threads (VPS has 6 cores)
     model_idle_unload_seconds: int = 900  # 0 = keep loaded
 
     # Caps
@@ -97,6 +101,13 @@ class Config:
         )
         model_cache_dir = Path(cache_raw).expanduser() if cache_raw else None
 
+        pocket_raw = os.environ.get("VOXSHOT_POCKET_WEIGHTS_PATH", "").strip()
+        pocket_weights_path = Path(pocket_raw).expanduser() if pocket_raw else None
+        whisper_cache_raw = os.environ.get("VOXSHOT_WHISPER_CACHE_DIR", "").strip()
+        whisper_cache_dir = (
+            Path(whisper_cache_raw).expanduser() if whisper_cache_raw else None
+        )
+
         cors_raw = os.environ.get("VOXSHOT_CORS_ORIGINS", "").strip()
         cors_origins = [o.strip() for o in cors_raw.split(",") if o.strip()]
 
@@ -108,7 +119,8 @@ class Config:
             data_dir=data_dir,
             model_cache_dir=model_cache_dir,
             fake_engines=_env_bool("VOXSHOT_FAKE_ENGINES", False),
-            enable_multilingual=_env_bool("VOXSHOT_ENABLE_MULTILINGUAL", False),
+            pocket_weights_path=pocket_weights_path,
+            whisper_cache_dir=whisper_cache_dir,
             device=os.environ.get("VOXSHOT_DEVICE", "cpu").strip() or "cpu",
             whisper_model=os.environ.get("VOXSHOT_WHISPER_MODEL", "base").strip() or "base",
             whisper_compute_type=(
@@ -138,3 +150,6 @@ class Config:
         if self.model_cache_dir is not None:
             self.model_cache_dir.mkdir(parents=True, exist_ok=True)
             os.environ["HF_HOME"] = str(self.model_cache_dir)
+        if self.pocket_weights_path is not None:
+            # Weights + tokenizer are staged locally; never reach for HF.
+            os.environ.setdefault("HF_HUB_OFFLINE", "1")

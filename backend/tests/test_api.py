@@ -50,6 +50,9 @@ def test_health(client):
     assert body["service"] == "voxshot"
     assert body["fakeEngines"] is True
     assert body["multilingualEnabled"] is False
+    assert body["speechEngine"] == "fake-speech"
+    assert body["transcribeEngine"] == "fake-transcribe"
+    assert body["loadedModels"] == []
 
 
 # -- session header ------------------------------------------------------------

@@ -21,7 +21,7 @@ import {
 const API_BASE = `${window.location.origin}/api`;
 
 const ALL_ENDPOINTS = [
-  { method: "POST", path: "/speech", params: "", desc: "Clone voice → speech job" },
+  { method: "POST", path: "/speech", params: "", desc: "Clone voice (accent kept) → speech job" },
   { method: "POST", path: "/transcribe", params: "", desc: "Audio → transcript job" },
   { method: "GET", path: "/jobs", params: "", desc: "List your jobs" },
   { method: "GET", path: "/jobs/:id", params: "", desc: "Get one job" },
@@ -513,7 +513,7 @@ export default function Home() {
               <p className="text-[13px] font-mono tracking-widest uppercase text-muted-foreground">Playground</p>
               <p className="text-sm font-mono text-muted-foreground/80 mt-1">
                 {mode === "clone"
-                  ? "Add a short voice sample, type text, hear it spoken in that voice."
+                  ? "Clone your voice — accent and all. Add a sample, type text, hear it spoken."
                   : "Add audio or video and get clean text back, with timestamps."}
               </p>
             </div>
@@ -545,7 +545,7 @@ export default function Home() {
                 key="clone-picker"
                 id="reference"
                 label="Reference voice · 5–30 seconds"
-                hint="Drop a clean voice sample here, upload one, or record. One speaker, quiet room, no music works best."
+                hint="Drop a clean voice sample here, upload one, or record. Speak naturally — your accent is kept. One speaker, quiet room, no music."
                 file={referenceFile}
                 onFile={setReferenceFile}
                 maxSeconds={30}
@@ -607,7 +607,7 @@ export default function Home() {
                 </Button>
                 <p className="flex items-center gap-2 text-sm font-mono text-muted-foreground self-center">
                   <Clock3 className="w-4 h-4 shrink-0" />
-                  Jobs run one at a time. Samples and outputs auto-delete after 24 hours.
+                  Usually ready in seconds. Jobs run one at a time; samples and outputs auto-delete after 24 hours.
                 </p>
               </div>
             </div>
@@ -823,6 +823,13 @@ export default function Home() {
             </div>
             <span>API: <code className="text-primary/70">{API_BASE}</code></span>
           </div>
+          <p className="text-center sm:text-left text-[13px] font-mono text-muted-foreground/50 mt-2">
+            Voice cloning by{" "}
+            <a href="https://huggingface.co/kyutai/pocket-tts" target="_blank" rel="noreferrer" className="text-primary/60 hover:text-primary">
+              Pocket TTS
+            </a>{" "}
+            (Kyutai, CC-BY-4.0)
+          </p>
         </footer>
       </div>
     </div>

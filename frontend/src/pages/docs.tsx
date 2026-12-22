@@ -192,8 +192,8 @@ export default function Docs() {
             </div>
             <div className="space-y-4">
               <p className={p}>
-                VoxShot clones a voice from a short sample and speaks your text in that voice, and it
-                transcribes audio back to text with timestamps. Both run as jobs: you submit, poll the
+                VoxShot clones a voice from a short sample — accent and all — and speaks your text in
+                that voice, and it transcribes audio back to text with timestamps. Both run as jobs: you submit, poll the
                 job until it completes, then download the audio or read the transcript.
               </p>
               <p className={p}>
@@ -218,7 +218,9 @@ export default function Docs() {
 
           <Section id="speech" method="POST" path="/speech" title="Clone a voice and speak text">
             <p className={p}>
-              Upload a clean 5–30 second sample of one speaker plus the text to speak. Returns{" "}
+              Upload a clean 5–30 second sample of one speaker plus the text to speak. Speak naturally
+              in the sample: the clone keeps your accent and cadence, not a generic one. Jobs usually
+              finish in seconds. Returns{" "}
               <code className="text-primary font-mono text-sm">202</code> with a job; poll{" "}
               <code className="text-primary font-mono text-sm">GET /jobs/:id</code> until{" "}
               <code className="text-primary font-mono text-sm">status</code> is{" "}
@@ -229,7 +231,7 @@ export default function Docs() {
             <ParamTable rows={[
               { name: "reference", type: "file", required: true, desc: "Voice sample, 5–30s, up to 10MB. WAV/MP3/M4A/OGG/WebM." },
               { name: "text", type: "string", required: true, desc: "Text to speak, 1–500 characters." },
-              { name: "language", type: "string", def: "en", desc: "en (English) or sw (Swahili, when enabled)." },
+              { name: "language", type: "string", def: "en", desc: "en (English). Swahili speech is not available yet; Swahili transcription is." },
               { name: "consent", type: "boolean", required: true, desc: "Must be true: you have permission to clone this voice." },
             ]} />
             <CodeBlock code={`curl -X POST "${API_BASE}/speech" \\
@@ -302,7 +304,7 @@ export default function Docs() {
           </Section>
 
           <Section id="health" method="GET" path="/health" title="Service health">
-            <p className={p}>No session header needed. Reports service status and queue depth.</p>
+            <p className={p}>No session header needed. Reports service status, engines and queue depth.</p>
             <CodeBlock code={`curl "${API_BASE}/health"`} />
           </Section>
 
@@ -329,7 +331,7 @@ export default function Docs() {
                   <li>Jobs are private to your session — never listed publicly</li>
                   <li>Reference samples are deleted after generation</li>
                   <li>Uploads and outputs auto-delete after 24 hours</li>
-                  <li>Generated audio carries an imperceptible AI watermark</li>
+                  <li>Voice cloning by Pocket TTS (Kyutai, CC-BY-4.0)</li>
                 </ul>
               </div>
             </div>

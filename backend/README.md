@@ -2,20 +2,21 @@
 
 Voice cloning + transcription API for VoxShot (`voxshot.xwolf.space`).
 FastAPI/uvicorn, Python 3.12, CPU-only, target port **5012** behind nginx
-(`/api/` proxied, same shape as SnapShot). Staging build — not deployed
-until DNS points at the VPS and Briton confirms.
+(`/api/` proxied, same shape as SnapShot). Live since 2026-12-21;
+Pocket TTS engine deployed 2026-12-22.
 
-- **Speech (clone):** Chatterbox Nano (110M, English) via
-  `ChatterboxTurboTTS.from_pretrained(device="cpu", nano=True)`.
-  Swahili speech via `ChatterboxMultilingualTTS` (`t3_model="v3"`) exists
-  behind `VOXSHOT_ENABLE_MULTILINGUAL=1` (default **off** — heavier on CPU,
-  benchmark first). With it off, `language=sw` speech returns a clear 400;
+- **Speech (clone):** Pocket TTS (Kyutai 100M, English) — preserves the
+  reference speaker's accent (blind A/B 2026-12-22 beat Chatterbox Nano,
+  which washed a Kenyan accent out to American). RTF ~0.4-0.5, ~1.7GiB
+  RSS. Code MIT, weights CC-BY-4.0 (attribution in frontend footer/docs).
+  Weights are gated on HF: stage `languages/english/model.safetensors`
+  locally, set `VOXSHOT_POCKET_WEIGHTS_PATH`, no token on the server.
+  `language=sw` speech returns a clear 400 (no Swahili Pocket model);
   Swahili **transcription** always works.
 - **Transcribe:** faster-whisper `base`, int8, CPU.
 - **Queue:** single worker thread + process-wide inference lock, FIFO.
-  Models load on demand; switching between speech/transcribe unloads the
-  previous model so Chatterbox and Whisper are not resident together, and
-  the resident model unloads after an idle timeout (default 15 min).
+  Models load on demand and stay resident together (Pocket ~1.7GiB +
+  Whisper base ~0.6GiB), unloading after an idle timeout (default 15 min).
 - **Privacy:** jobs are scoped to a per-browser session token
   (`X-VoxShot-Session`); only its SHA-256 hash is stored. Reference/source
   audio is deleted as soon as a job finishes or fails; jobs and outputs
@@ -36,7 +37,7 @@ Multipart form:
 |---|---|---|
 | `reference` | yes | reference voice file, 5–30s, ≤10MB, any audio/video container (validated by ffprobe, normalised to 24kHz mono WAV). `file` accepted as alias. |
 | `text` | yes | 1–500 chars |
-| `language` | no | `en` (default) or `sw` (400 unless multilingual enabled) |
+| `language` | no | `en` (default); `sw` returns 400 (no Swahili speech model yet) |
 | `consent` | yes | must be `true` — "I have permission to clone this voice" |
 
 ### `POST /api/transcribe` → 202 job JSON
@@ -52,7 +53,7 @@ Multipart form:
 - `GET /api/jobs/{id}` → job JSON (poll `status`)
 - `GET /api/jobs/{id}/file` → generated WAV (`?format=mp3` for MP3 copy); speech jobs only
 - `DELETE /api/jobs/{id}` → `{"deleted": true, "id": ...}`; 409 while running
-- `GET /api/health` → `{status, service, version, fakeEngines, multilingualEnabled, loadedModel, activeJobs}` (no session needed)
+- `GET /api/health` → `{status, service, version, fakeEngines, speechEngine, transcribeEngine, multilingualEnabled, loadedModel, loadedModels, activeJobs}` (no session needed)
 
 Job JSON (camelCase):
 ```json
@@ -113,26 +114,21 @@ session isolation (list/get/file/delete), speech + transcribe lifecycles,
 WAV/MP3 download, reference deletion after generation, delete, rate limit,
 invalid-media rejection, path-traversal ids, 24h cleanup sweep.
 
-## Production install (VPS, when Briton says deploy)
+## Production install (VPS)
 
-Python 3.12 venv, CPU-only. **Install order matters** (see the header of
-`requirements.txt` for why):
+Python 3.12 venv, CPU-only. Pocket needs numpy>=2, so use a **fresh venv**
+(the old Chatterbox venv is numpy<2; keep it for rollback):
 
 ```bash
-python3 -m venv /var/www/voxshot/backend/.venv
-.venv/bin/pip install torch==2.6.0+cpu torchaudio==2.6.0+cpu \
-    --index-url https://download.pytorch.org/whl/cpu
-.venv/bin/pip install -r requirements.txt
-# Chatterbox Nano is in git master, not PyPI 0.1.7. --no-deps avoids its
-# gradio dependency and keeps the CPU torch build:
-.venv/bin/pip install --no-deps \
-  "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217"
+python3 -m venv /var/www/voxshot-staging/pocket-venv
+pocket-venv/bin/pip install -r requirements.txt \
+    --extra-index-url https://download.pytorch.org/whl/cpu
 ```
 
-System deps: `ffmpeg`/`ffprobe` on PATH. First real job downloads model
-weights into `HF_HOME` / `VOXSHOT_MODEL_CACHE_DIR` — point that at a
-persistent dir with room (Nano + Whisper base ≈ 1–2GB; multilingual v3
-adds more).
+System deps: `ffmpeg`/`ffprobe` on PATH. Pocket cloning weights (219MB)
+are staged at `VOXSHOT_POCKET_WEIGHTS_PATH`; the tokenizer + Whisper base
+come from the local HF cache (`HF_HOME`, `HF_HUB_OFFLINE=1` set by config
+when weights are staged).
 
 Run (pm2, one worker — the queue/rate limiter are in-process by design):
 
@@ -154,8 +150,8 @@ Set `VOXSHOT_TRUST_PROXY=1` only behind that nginx so rate limits key on
 ```
 app/main.py       API routes, single worker, retention cleanup, app factory
 app/config.py     env-driven Config (VOXSHOT_*; see .env.example)
-app/engines.py    lazy Chatterbox Nano / Multilingual v3 / faster-whisper,
-                  fake engines, one-resident-model manager
+app/engines.py    lazy Pocket TTS / faster-whisper, fake engines,
+                  both-resident manager with idle unload
 app/media.py      ffprobe validation + ffmpeg normalisation (no shell)
 app/store.py      SQLite job index + per-job files, session hashing
 app/ratelimit.py  per-IP burst + hourly limiter

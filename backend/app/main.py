@@ -1,4 +1,4 @@
-"""VoxShot API — voice cloning (Chatterbox) + transcription (faster-whisper).
+"""VoxShot API — voice cloning (Pocket TTS, accent-preserving) + transcription (faster-whisper).
 
 Staging build: run with `uvicorn app.main:app --host 127.0.0.1 --port 5012`.
 See README.md for the full contract, env vars and deploy notes.
@@ -401,8 +401,11 @@ def create_app(
             "service": "voxshot",
             "version": VERSION,
             "fakeEngines": cfg.fake_engines,
-            "multilingualEnabled": cfg.enable_multilingual,
+            "speechEngine": service.engines.speech_engine_name,
+            "transcribeEngine": service.engines.transcribe_engine_name,
+            "multilingualEnabled": False,
             "loadedModel": service.engines.loaded_model,
+            "loadedModels": service.engines.loaded_models,
             "activeJobs": service.store.count_queued(),
         }
 
@@ -432,15 +435,15 @@ def create_app(
                 "this voice (consent=true).",
             )
         language = (language or "en").strip().lower()
-        if language == "auto":  # UI toggle alias; Nano is English
+        if language == "auto":  # UI toggle alias; Pocket speech is English
             language = "en"
         if language not in SPEECH_LANGUAGES:
             raise ApiError(400, "Language must be 'en' or 'sw' for speech.")
-        if language == "sw" and not cfg.enable_multilingual:
+        if language == "sw":
             raise ApiError(
                 400,
-                "Swahili speech is not enabled in v1. English speech and "
-                "Swahili transcription are available.",
+                "Swahili speech is not enabled yet. English speech (accent "
+                "preserved) and Swahili transcription are available.",
             )
         text = (text or "").strip()
         if not text:
